@@ -1,0 +1,76 @@
+# ==========================================
+# CLOUD RDP - INSTALADOR COMPLETO
+# Windows Remote Desktop Configuration
+# ==========================================
+
+$ErrorActionPreference = "Stop"
+
+Clear-Host
+Write-Host "===================================="
+Write-Host "          CLOUD RDP"
+Write-Host "===================================="
+
+# Verificar administrador
+$admin = ([Security.Principal.WindowsPrincipal] `
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $admin) {
+    Write-Host "Execute como Administrador."
+    exit
+}
+
+# Verificar sistema
+$os = Get-CimInstance Win32_OperatingSystem
+Write-Host "Sistema: $($os.Caption)"
+
+# Ativar RDP
+Write-Host "`nAtivando acesso remoto..."
+
+Set-ItemProperty `
+    "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" `
+    -Name "fDenyTSConnections" -Value 0
+
+# Exigir autenticacao NLA
+Set-ItemProperty `
+    "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" `
+    -Name "UserAuthentication" -Value 1
+
+# Ativar firewall do RDP
+Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+# Criar usuario
+Write-Host "`nCriar usuario de acesso remoto?"
+$choice = Read-Host "Digite S para sim ou N para nao"
+
+if ($choice -eq "S") {
+
+    $username = Read-Host "Nome do usuario"
+    $password = Read-Host "Senha forte" -AsSecureString
+
+    if (Get-LocalUser -Name $username -ErrorAction SilentlyContinue) {
+        Write-Host "Usuario ja existe."
+    }
+    else {
+        New-LocalUser -Name $username -Password $password
+        Add-LocalGroupMember `
+            -Group "Remote Desktop Users" `
+            -Member $username
+
+        Write-Host "Usuario criado!"
+    }
+}
+
+# Informacoes da maquina
+Write-Host "`n===================================="
+Write-Host "CONFIGURACAO CONCLUIDA"
+Write-Host "===================================="
+
+Write-Host "Computador: $env:COMPUTERNAME"
+Write-Host "Usuario: $env:USERNAME"
+Write-Host "Porta RDP: 3389"
+Write-Host "NLA: Ativado"
+Write-Host "Firewall: Configurado"
+
+Write-Host "`nCloud RDP preparado!"
+Write-Host "Configure uma VPN para acesso seguro."
